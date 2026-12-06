@@ -12,8 +12,8 @@ an installed app.
 - A small tab on the screen edge: tap it to hide the address bar. Drag it up
   or down to move it.
 - YouTube keeps working: the player stays in place, its own fullscreen button
-  works, and leaving the video brings back the hidden address bar.
-- The screen keeps your orientation.
+  works, and leaving it with the player's button keeps the address bar hidden.
+- Starting fullscreen while a video plays does not rotate the screen.
 - Auto fullscreen for the sites you pick: the address bar hides on your first
   tap on their pages.
 
@@ -30,8 +30,9 @@ Settings: ⋮ > Extensions > Tap to Fullscreen.
 
 ## Privacy
 
-The extension only stores the tab position and your auto fullscreen sites on
-the phone. No network requests, no analytics. It runs on all sites because it
+The extension only stores the tab position and side and your auto fullscreen
+sites on the phone. No network requests, no analytics. It runs on every site
+Firefox lets extensions into, because it
 has to start before a page's own scripts (see [How it works](HOW-IT-WORKS.md#permissions)).
 
 ## Known limitations

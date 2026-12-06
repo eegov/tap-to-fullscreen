@@ -15,8 +15,9 @@ restarts.
 ## Sign your own copy
 
 A changed copy has to be signed before release Firefox installs it. An
-unlisted signature is free, needs no review by a person and does not publish
-the extension on addons.mozilla.org (AMO).
+unlisted signature is free, is usually approved automatically (AMO may still
+review it by hand) and does not publish the extension on addons.mozilla.org
+(AMO).
 
 1. Pick your own extension id in `src/manifest.json`
    (`browser_specific_settings.gecko.id`, for example `my-tap-fullscreen@example`).
@@ -32,7 +33,9 @@ the extension on addons.mozilla.org (AMO).
    WEB_EXT_API_KEY='user:12345:67' WEB_EXT_API_SECRET='...' npx web-ext sign -s src --channel=unlisted
    ```
 
-   The signed `.xpi` lands in `web-ext-artifacts/` after a few minutes.
+   The signed `.xpi` lands in `web-ext-artifacts/` once AMO approves it. If
+   web-ext stops waiting first ("Approval: timeout exceeded"), download the
+   file later from your add-on's page in the AMO Developer Hub.
 4. Raise `version` in `manifest.json` before every new upload.
 
 ## Project structure

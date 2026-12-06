@@ -13,7 +13,7 @@ fullscreen and switched to the fullscreen player layout: `body` got
 screen height, and the in-page player slot collapsed from 216 px to 0. That
 left a blank area under the header and moved the video.
 
-The fix hides the extension's fullscreen from page scripts:
+The fix hides the extension's fullscreen from the page's Fullscreen API:
 
 - `src/page-guard.js` runs in the page's own JS world before any page script.
   While `<html>` is fullscreen because of the extension, it makes
@@ -29,7 +29,7 @@ The fix hides the extension's fullscreen from page scripts:
   under it, the page sees "video -> nothing" and leaves its fullscreen layout.
 - Only the extension's own listeners filter events. Listeners from the
   isolated world and the page's world run in no guaranteed order, so the
-  page-world script only patches getters.
+  page-world script only wraps getters and functions and never stops events.
 
 Why `<html>` and not a separate layer: with any other fullscreen element
 Gecko turns off scrolling of the page.
@@ -46,11 +46,11 @@ rotated the phone, and m.youtube.com then opened its player fullscreen by
 itself.
 
 When app mode starts, the extension puts a size-less, hidden `<video>` first in
-the document for about a second, so Firefox finds no orientation to lock. It
+the document for 1.5 seconds, so Firefox finds no orientation to lock. It
 also releases orientation locks while app mode is on. A release only removes a
 lock; with auto-rotate on, the phone still rotates.
 
-The hidden `<video>` stays only about a second, because page scripts that look
+The hidden `<video>` stays only 1.5 seconds, because page scripts that look
 up `document.querySelector('video')` must keep finding their own video. The
 release is needed for a second case too: YouTube locks landscape for its own
 fullscreen player, and Firefox drops that lock only when fullscreen ends
@@ -58,13 +58,15 @@ completely, not when the player returns to app mode.
 
 ## Bringing app mode back
 
-Firefox lets a page enter fullscreen only from a user gesture, and only from
-`click` (it refuses `touchend`). So when fullscreen ends without the user
+Firefox lets a page enter fullscreen only from a user gesture. In tests on
+the phone it accepted the request from `click` and refused it from
+`touchend`, so the extension uses `click` only. So when fullscreen ends without the user
 asking (the Back gesture while the video was fullscreen ends all fullscreen,
 or a page loads on a site with auto fullscreen), the extension waits for the
 next tap on the page and requests app mode from that `click`.
 
-- It listens in the bubble phase, so the page's own click handlers run first.
+- It listens in the bubble phase on `window`, so handlers on the page's
+  elements run first.
 - If one of them asked for fullscreen in the same tap (the player's button),
   `page-guard.js` marks the extension's host element `page-req`, and the tap is
   left to the page. Otherwise app mode would land on top of the player.
@@ -77,20 +79,22 @@ next tap on the page and requests app mode from that `click`.
 
 ## The pull tab
 
-A tap toggles app mode, a drag moves the tab up or down. The drag is vertical
+A tap hides the address bar (the tab itself hides with it), a drag moves the
+tab up or down. The drag is vertical
 only: a horizontal swipe that starts at the screen edge is Android's Back
 gesture and never reaches the page. There is no long press either: on Android
-it opens Firefox's context menu, and the page stops receiving that touch. The
+Firefox takes the touch for its context menu, and the page stops receiving
+it (the extension also blocks the menu itself on the tab). The
 side (left or right edge) is a setting in the popup.
 
 ## Permissions
 
 - Access to all sites. The scripts that hide the extension's fullscreen from
   page scripts have to run before the page's own scripts (`document_start`).
-  Only content scripts declared in the manifest start that early, and they need
-  host access. Granting access per site on demand would inject the script after
+  Content scripts declared in the manifest are the dependable way to start
+  that early, and they need host access. Granting access per site on demand would inject the script after
   the page had already looked at the fullscreen state.
-- `storage`: tab position and the auto-mode site list. Nothing leaves the
+- `storage`: tab position and side, and the auto fullscreen site list. Nothing leaves the
   device. No network requests, no analytics, no third-party code.
 
 ## Known limitations
