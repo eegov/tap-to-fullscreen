@@ -62,7 +62,11 @@ function enterAppMode() {
   const id = ++requestId;
   refreshActive();
   insertNeutralVideo();
+  // Hide the tab now: Firefox slides the page up as the address bar goes away
+  // a frame or two before fullscreenchange, and the tab would ride along.
+  tab.classList.add('hidden');
   root.requestFullscreen({ navigationUI: 'hide' }).catch(() => {
+    tab.classList.toggle('hidden', !!fsElement());
     // Refused (no user gesture left). The fullscreenerror listener below needs
     // `pending` to recognise the error as ours, so clear it a little later,
     // unless a newer request has started meanwhile.
