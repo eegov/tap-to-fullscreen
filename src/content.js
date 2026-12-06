@@ -53,6 +53,7 @@ function enterAppMode() {
   appMode = true;
   if (fsElement()) return;
   host.setAttribute('active', '');
+  insertNeutralVideo();
   root.requestFullscreen({ navigationUI: 'hide' }).catch(() => {
     // Fullscreen needs a user gesture; wait for the next tap if there was none.
     host.removeAttribute('active');
@@ -94,8 +95,21 @@ function disarmReenter() {
 //   player fullscreen by itself.
 // - YouTube locks landscape for its own fullscreen player. Firefox drops that
 //   lock only when fullscreen ends completely; returning to app mode does not.
+// Firefox takes the orientation from the first <video> inside the fullscreen
+// element when fullscreen starts, and reuses it on later play/pause. A size-less
+// <video> placed first for that moment makes it keep the user's orientation.
+// It stays in the page for about a second only: page scripts that look up
+// `document.querySelector('video')` must keep finding their own video.
+function insertNeutralVideo() {
+  const v = document.createElement('video');
+  v.style.setProperty('display', 'none', 'important');
+  root.prepend(v);
+  setTimeout(() => v.remove(), 1500);
+}
+
 // unlock() only removes a lock: with auto-rotate on, the phone still rotates.
-// Firefox applies its lock first, so a short rotation flash remains.
+// After the video's own fullscreen returns to app mode, Firefox re-reads the
+// page's real video, so a short rotation flash on play/pause can remain there.
 function releaseOrientation() {
   if (!isOurs(fsElement())) return; // the page's own fullscreen may lock it
   try { screen.orientation.unlock(); } catch (e) { /* not supported */ }
