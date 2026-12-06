@@ -74,6 +74,24 @@ the extension on addons.mozilla.org (AMO).
    The signed `.xpi` lands in `web-ext-artifacts/` after a few minutes.
 4. Raise `version` in `manifest.json` before every new upload.
 
+## Project structure
+
+```text
+.
+├── src/                  the extension itself (web-ext packs this folder)
+│   ├── manifest.json     name, id, permissions, which scripts run where
+│   ├── content.js        pull tab, app mode state, fullscreen events, re-entry
+│   ├── page-guard.js     runs in the page's own JS world: hides app mode from
+│   │                     page scripts (fullscreen getters, exitFullscreen)
+│   ├── popup.html        settings page (⋮ > Extensions > Tap to Fullscreen)
+│   ├── popup.js          auto fullscreen sites, tab side
+│   └── icon.svg          toolbar and add-ons manager icon
+├── README.md
+├── LICENSE               MIT
+├── .gitignore            build output and web-ext's AMO upload file
+└── .gitattributes        LF line endings everywhere
+```
+
 ## Permissions
 
 - Access to all sites. The scripts that hide the extension's fullscreen from
