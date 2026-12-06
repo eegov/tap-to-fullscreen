@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Tap to Fullscreen",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Tap a small edge tab to hide the Firefox address bar, like an installed web app. Keeps YouTube's player layout intact.",
   "browser_specific_settings": {
     "gecko": { "id": "tap-to-fullscreen@eegov", "strict_min_version": "142.0",
