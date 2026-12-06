@@ -31,14 +31,13 @@ app, and the existing pull-tab extension broke YouTube's watch page (see
 
 ## Install
 
-### From a signed file
+Release Firefox installs only extensions signed by Mozilla.
 
-1. Sign the extension (see [Signing](#signing)) or take a signed `.xpi` from
-   the releases.
-2. Copy the `.xpi` to the phone.
-3. In Firefox: Settings > About Firefox, tap the Firefox logo five times to
+1. Download the signed `.xpi` from the
+   [releases](https://github.com/eegov/tap-to-fullscreen/releases) on the phone.
+2. In Firefox: Settings > About Firefox, tap the Firefox logo five times to
    unlock the debug menu.
-4. Settings > Install extension from file, pick the `.xpi`.
+3. Settings > Install extension from file, pick the `.xpi`.
 
 ### For development
 
@@ -52,29 +51,28 @@ npx web-ext run -s src -t firefox-android --android-device <id> --firefox-apk or
 `adb devices` shows the device id. The extension stays installed until Firefox
 restarts.
 
-## Signing
+### Signing your own copy
 
-Release Firefox only installs extensions signed by Mozilla. An unlisted
-signature is enough for your own use and does not publish the extension on
-addons.mozilla.org (AMO).
+A changed copy has to be signed before release Firefox installs it. An
+unlisted signature is free, needs no review by a person and does not publish
+the extension on addons.mozilla.org (AMO).
 
-1. Sign in at https://addons.mozilla.org with a Firefox account.
-2. Open https://addons.mozilla.org/developers/addon/api/key/, accept the
-   developer agreement if asked, and press "Generate new credentials". You get
-   a JWT issuer (looks like `user:12345:67`) and a JWT secret. Keep the secret
-   private: anyone with it can sign extensions as you.
-3. Change `browser_specific_settings.gecko.id` in `src/manifest.json` to an id
-   of your own if you fork the project (ids are unique across AMO).
-4. Sign:
+1. Pick your own extension id in `src/manifest.json`
+   (`browser_specific_settings.gecko.id`, for example `my-tap-fullscreen@example`).
+   It is a public name, not a secret, but AMO ties each id to the account that
+   signed it first, so this project's id is taken.
+2. Get API keys at https://addons.mozilla.org/developers/addon/api/key/:
+   a JWT issuer (`user:12345:67`) and a JWT secret. Keep the secret out of the
+   repository: anyone with it can sign extensions as you.
+3. Sign. web-ext reads the keys from environment variables and sends them only
+   to AMO:
 
    ```sh
-   npx web-ext sign -s src --channel=unlisted --api-key=<JWT issuer> --api-secret=<JWT secret>
+   WEB_EXT_API_KEY='user:12345:67' WEB_EXT_API_SECRET='...' npx web-ext sign -s src --channel=unlisted
    ```
 
-   On Windows PowerShell put the values in quotes. The signed `.xpi` lands in
-   `web-ext-artifacts/`. Automatic review usually takes a few minutes; web-ext
-   waits for it.
-5. Every new upload needs a higher `version` in `manifest.json`.
+   The signed `.xpi` lands in `web-ext-artifacts/` after a few minutes.
+4. Raise `version` in `manifest.json` before every new upload.
 
 ## Permissions
 
