@@ -35,6 +35,20 @@ function attachHost() {
   if (!host.isConnected) root.appendChild(host);
 }
 
+// Tab position: a share of the window height, applied in px. A % top would be
+// recomputed when Firefox's address bar slides away on scroll, and the tab
+// would jump; px keep it moving smoothly with the page. Recomputed only when
+// the screen rotates.
+let tabFrac = 0.5;
+const placeTab = () => { tab.style.top = Math.round(tabFrac * innerHeight) + 'px'; };
+// At document_start the page's mobile viewport is not applied yet, so wait.
+const placeTabWhenReady = () => {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', placeTab, { once: true });
+  } else placeTab();
+};
+placeTabWhenReady();
+
 // ---------- state ----------
 // appMode: the user wants the address bar hidden on this page. It survives the
 // player's own fullscreen: when the video leaves fullscreen, app mode comes back.
@@ -108,6 +122,7 @@ function releaseOrientation() {
   try { screen.orientation.unlock(); } catch (e) { /* not supported */ }
 }
 screen.orientation.addEventListener('change', releaseOrientation);
+screen.orientation.addEventListener('change', () => setTimeout(placeTab, 300)); // after the resize
 
 // Window capture listeners, added before any page script: changes that only
 // concern app mode never reach the page. https://github.com/eegov/tap-to-fullscreen/blob/master/HOW-IT-WORKS.md#why-youtube-broke
@@ -169,8 +184,8 @@ tab.addEventListener('pointermove', (e) => {
   moving = true;
   tab.classList.add('moving');
   e.preventDefault();
-  const pct = Math.min(95, Math.max(5, (e.clientY / innerHeight) * 100));
-  tab.style.top = pct + '%';
+  tabFrac = Math.min(0.95, Math.max(0.05, e.clientY / innerHeight));
+  placeTab();
 });
 tab.addEventListener('pointerup', () => {
   start = null;
@@ -178,7 +193,7 @@ tab.addEventListener('pointerup', () => {
   moving = false;
   justMoved = true;
   tab.classList.remove('moving');
-  browser.storage.local.set({ tabTop: tab.style.top });
+  browser.storage.local.set({ tabTop: (tabFrac * 100).toFixed(1) + '%' });
 });
 tab.addEventListener('pointercancel', () => {
   start = null;
@@ -201,7 +216,8 @@ attachHost();
 new MutationObserver(attachHost).observe(root, { childList: true });
 
 browser.storage.local.get(['tabTop', 'tabLeft', 'autoSites']).then((s) => {
-  if (s.tabTop) tab.style.top = s.tabTop;
+  const saved = parseFloat(s.tabTop); // stored as "NN.N%"
+  if (saved >= 5 && saved <= 95) { tabFrac = saved / 100; placeTabWhenReady(); }
   tab.classList.toggle('left', !!s.tabLeft);
   // Auto fullscreen: the first tap on the page turns app mode on.
   if ((s.autoSites || []).includes(siteHost) && !fsElement()) {
