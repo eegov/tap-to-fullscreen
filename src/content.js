@@ -1,7 +1,7 @@
 // Isolated content script: the pull tab and the app mode state.
 // App mode = <html> is fullscreen, so Firefox hides its address bar. The host
 // element carries `active` while it is on; page-guard.js reads it.
-// How it all fits together: https://github.com/eegov/tap-to-fullscreen/blob/main/HOW-IT-WORKS.md
+// How it all fits together: https://github.com/eegov/tap-to-fullscreen/blob/master/HOW-IT-WORKS.md
 'use strict';
 
 const root = document.documentElement;
@@ -77,7 +77,7 @@ function exitAppMode() {
 }
 
 // App mode comes back on the next tap (bubble-phase `click`):
-// https://github.com/eegov/tap-to-fullscreen/blob/main/HOW-IT-WORKS.md#bringing-app-mode-back
+// https://github.com/eegov/tap-to-fullscreen/blob/master/HOW-IT-WORKS.md#bringing-app-mode-back
 function onNextTap(e) {
   if (!e.isTrusted || e.composedPath().includes(host)) return; // our tab handles itself
   if (host.hasAttribute('page-req')) return;
@@ -94,7 +94,7 @@ function disarmReenter() {
 }
 
 // Keeps the user's orientation when app mode starts during playback:
-// https://github.com/eegov/tap-to-fullscreen/blob/main/HOW-IT-WORKS.md#screen-rotation
+// https://github.com/eegov/tap-to-fullscreen/blob/master/HOW-IT-WORKS.md#screen-rotation
 function insertNeutralVideo() {
   const v = document.createElement('video');
   v.style.setProperty('display', 'none', 'important');
@@ -110,7 +110,7 @@ function releaseOrientation() {
 screen.orientation.addEventListener('change', releaseOrientation);
 
 // Window capture listeners, added before any page script: changes that only
-// concern app mode never reach the page. https://github.com/eegov/tap-to-fullscreen/blob/main/HOW-IT-WORKS.md#why-youtube-broke
+// concern app mode never reach the page. https://github.com/eegov/tap-to-fullscreen/blob/master/HOW-IT-WORKS.md#why-youtube-broke
 let pageSaw = null; // what the page last saw for fullscreenchange
 
 window.addEventListener('fullscreenchange', (e) => {
@@ -153,7 +153,7 @@ window.addEventListener('fullscreenerror', (e) => {
 }, true);
 
 // ---------- pull tab ----------
-// Tap toggles app mode, a vertical drag moves the tab: https://github.com/eegov/tap-to-fullscreen/blob/main/HOW-IT-WORKS.md#the-pull-tab
+// Tap toggles app mode, a vertical drag moves the tab: https://github.com/eegov/tap-to-fullscreen/blob/master/HOW-IT-WORKS.md#the-pull-tab
 let start = null;        // {x, y} of the current touch, null when none
 let moving = false;
 let justMoved = false;   // swallow the click that follows a drag

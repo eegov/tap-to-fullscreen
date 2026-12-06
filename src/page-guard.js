@@ -1,7 +1,7 @@
 // Runs in the page's own JS world (MAIN) at document_start, before any page script.
 // While app mode is on, page scripts see "no fullscreen": the getters return
 // null/false and exitFullscreen() cannot end it. Fullscreen the page requests
-// itself stays visible. Why: https://github.com/eegov/tap-to-fullscreen/blob/main/HOW-IT-WORKS.md#why-youtube-broke
+// itself stays visible. Why: https://github.com/eegov/tap-to-fullscreen/blob/master/HOW-IT-WORKS.md#why-youtube-broke
 (() => {
   'use strict';
 
