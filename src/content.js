@@ -50,6 +50,7 @@ let pending = false;
 let ours = false;
 let prevFs = null;
 let reenterArmed = false;
+let requestId = 0;
 
 // page-guard.js reads `active`; it only matters while <html> is fullscreen.
 const refreshActive = () => host.toggleAttribute('active', ours || pending);
@@ -58,12 +59,16 @@ function enterAppMode() {
   appMode = true;
   if (fsElement() || pending) return;
   pending = true;
+  const id = ++requestId;
   refreshActive();
   insertNeutralVideo();
   root.requestFullscreen({ navigationUI: 'hide' }).catch(() => {
     // Refused (no user gesture left). The fullscreenerror listener below needs
-    // `pending` to recognise the error as ours, so clear it a little later.
-    setTimeout(() => { if (pending) { pending = false; refreshActive(); } }, 500);
+    // `pending` to recognise the error as ours, so clear it a little later,
+    // unless a newer request has started meanwhile.
+    setTimeout(() => {
+      if (pending && id === requestId) { pending = false; refreshActive(); }
+    }, 500);
     armReenter();
   });
 }
@@ -78,11 +83,14 @@ function exitAppMode() {
 // fullscreen on its own (Back gesture while the video was fullscreen), or on a
 // page load with auto mode, app mode comes back on the user's next tap.
 // Only `click` is used: Firefox for Android refuses fullscreen from `touchend`.
-// Bubble phase, so a page control that requests its own fullscreen (the
-// player's button) gets the tap's user activation first. It stays armed until
-// app mode is back: a refused request waits for the next tap.
+// Bubble phase, so the page's own click handlers run first. If one of them
+// requested fullscreen (the player's button), page-guard.js has marked the host
+// `page-req` and this tap is left to the page: our request would land on top of
+// the player's. It stays armed until app mode is back: a refused request waits
+// for the next tap.
 function onNextTap(e) {
   if (!e.isTrusted || e.composedPath().includes(host)) return; // our tab handles itself
+  if (host.hasAttribute('page-req')) return;
   if (appMode && !fsElement()) enterAppMode();
 }
 function armReenter() {

@@ -56,6 +56,26 @@
   guardExit('exitFullscreen', () => Promise.reject(new TypeError('Document not active or not in fullscreen')));
   guardExit('mozCancelFullScreen', () => undefined);
 
+  // Tell content.js that the page itself asked for fullscreen during this tap,
+  // so it does not request app mode in the same tap (see onNextTap there). The
+  // mark lives until the click has finished dispatching.
+  const markPageRequest = (name) => {
+    const orig = Element.prototype[name];
+    if (typeof orig !== 'function') return;
+    Element.prototype[name] = {
+      [name]() {
+        const h = hosts[0];
+        if (h) {
+          h.setAttribute('page-req', '');
+          setTimeout(() => h.removeAttribute('page-req'), 0);
+        }
+        return orig.apply(this, arguments);
+      },
+    }[name];
+  };
+  markPageRequest('requestFullscreen');
+  markPageRequest('mozRequestFullScreen');
+
   // The fullscreenchange / fullscreenerror events for app mode are stopped by
   // content.js, in the same listener that tracks app mode, so the two can never
   // run in the wrong order.
