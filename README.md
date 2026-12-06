@@ -17,7 +17,8 @@ an installed app.
 - Auto fullscreen for the sites you pick: the address bar hides on your first
   tap on their pages.
 
-To bring the address bar back, swipe down from the top and press Back.
+To bring the address bar back, press Back. With three-button navigation,
+swipe down from the top first to show the buttons.
 Settings: ⋮ > Extensions > Tap to Fullscreen.
 
 ## Install

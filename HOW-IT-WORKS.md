@@ -25,7 +25,14 @@ The fix hides the extension's fullscreen from page scripts:
   extension, in a window capture listener that runs before the page's own
   listeners.
 - A fullscreen requested by the page itself (the player's button) is passed
-  through untouched.
+  through untouched. When the player's fullscreen ends and app mode is still
+  under it, the page sees "video -> nothing" and leaves its fullscreen layout.
+- Only the extension's own listeners filter events. Listeners from the
+  isolated world and the page's world run in no guaranteed order, so the
+  page-world script only patches getters.
+
+Why `<html>` and not a separate layer: with any other fullscreen element
+Gecko turns off scrolling of the page.
 
 ### Screen rotation
 
@@ -42,6 +49,39 @@ When app mode starts, the extension puts a size-less, hidden `<video>` first in
 the document for about a second, so Firefox finds no orientation to lock. It
 also releases orientation locks while app mode is on. A release only removes a
 lock; with auto-rotate on, the phone still rotates.
+
+The hidden `<video>` stays only about a second, because page scripts that look
+up `document.querySelector('video')` must keep finding their own video. The
+release is needed for a second case too: YouTube locks landscape for its own
+fullscreen player, and Firefox drops that lock only when fullscreen ends
+completely, not when the player returns to app mode.
+
+## Bringing app mode back
+
+Firefox lets a page enter fullscreen only from a user gesture, and only from
+`click` (it refuses `touchend`). So when fullscreen ends without the user
+asking (the Back gesture while the video was fullscreen ends all fullscreen,
+or a page loads on a site with auto fullscreen), the extension waits for the
+next tap on the page and requests app mode from that `click`.
+
+- It listens in the bubble phase, so the page's own click handlers run first.
+- If one of them asked for fullscreen in the same tap (the player's button),
+  `page-guard.js` marks the extension's host element `page-req`, and the tap is
+  left to the page. Otherwise app mode would land on top of the player.
+- A refused request keeps waiting for the next tap. Firefox fires
+  `fullscreenerror` after the promise rejects, so the extension keeps its
+  "request in flight" flag for a moment to recognise that error as its own.
+- The tab hides at the moment of the request: Firefox slides the page up
+  as the address bar goes away a frame or two before `fullscreenchange`, and
+  the tab would visibly ride along.
+
+## The pull tab
+
+A tap toggles app mode, a drag moves the tab up or down. The drag is vertical
+only: a horizontal swipe that starts at the screen edge is Android's Back
+gesture and never reaches the page. There is no long press either: on Android
+it opens Firefox's context menu, and the page stops receiving that touch. The
+side (left or right edge) is a setting in the popup.
 
 ## Permissions
 

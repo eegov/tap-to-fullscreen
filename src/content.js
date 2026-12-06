@@ -1,11 +1,7 @@
-// Isolated content script: the pull tab and the "app mode" state machine.
-//
-// App mode = <html> is fullscreen, so Firefox hides its address bar. (It has to
-// be <html>: with any other fullscreen element Gecko turns off scrolling of the
-// page viewport.)
-// While app mode is on, our host element carries the `active` attribute.
-// page-guard.js (MAIN world) reads it to hide app mode from the page's
-// fullscreen getters; the listeners below hide it from the page's events.
+// Isolated content script: the pull tab and the app mode state.
+// App mode = <html> is fullscreen, so Firefox hides its address bar. The host
+// element carries `active` while it is on; page-guard.js reads it.
+// How it all fits together: https://github.com/eegov/tap-to-fullscreen/blob/main/HOW-IT-WORKS.md
 'use strict';
 
 const root = document.documentElement;
@@ -62,14 +58,11 @@ function enterAppMode() {
   const id = ++requestId;
   refreshActive();
   insertNeutralVideo();
-  // Hide the tab now: Firefox slides the page up as the address bar goes away
-  // a frame or two before fullscreenchange, and the tab would ride along.
+  // Before fullscreenchange, or it rides along as the page slides up.
   tab.classList.add('hidden');
   root.requestFullscreen({ navigationUI: 'hide' }).catch(() => {
     tab.classList.toggle('hidden', !!fsElement());
-    // Refused (no user gesture left). The fullscreenerror listener below needs
-    // `pending` to recognise the error as ours, so clear it a little later,
-    // unless a newer request has started meanwhile.
+    // Refused. Keep `pending` a moment: fullscreenerror comes after this.
     setTimeout(() => {
       if (pending && id === requestId) { pending = false; refreshActive(); }
     }, 500);
@@ -83,15 +76,8 @@ function exitAppMode() {
   if (fsElement()) document.exitFullscreen().catch(() => {});
 }
 
-// Fullscreen can only be requested from a user gesture. After the browser drops
-// fullscreen on its own (Back gesture while the video was fullscreen), or on a
-// page load with auto mode, app mode comes back on the user's next tap.
-// Only `click` is used: Firefox for Android refuses fullscreen from `touchend`.
-// Bubble phase, so the page's own click handlers run first. If one of them
-// requested fullscreen (the player's button), page-guard.js has marked the host
-// `page-req` and this tap is left to the page: our request would land on top of
-// the player's. It stays armed until app mode is back: a refused request waits
-// for the next tap.
+// App mode comes back on the next tap (bubble-phase `click`):
+// https://github.com/eegov/tap-to-fullscreen/blob/main/HOW-IT-WORKS.md#bringing-app-mode-back
 function onNextTap(e) {
   if (!e.isTrusted || e.composedPath().includes(host)) return; // our tab handles itself
   if (host.hasAttribute('page-req')) return;
@@ -107,20 +93,8 @@ function disarmReenter() {
   window.removeEventListener('click', onNextTap);
 }
 
-// App mode must not keep the screen rotated. Two things lock the orientation:
-// - Firefox for Android treats ANY fullscreen element as "video fullscreen"
-//   while a video plays (GeckoView MediaControlDelegateChild reports
-//   !!document.fullscreenElement) and forces landscape for a landscape video,
-//   again on every play/pause (android-components MediaSessionFullscreenFeature).
-//   On m.youtube.com a landscape screen then makes the watch page open its
-//   player fullscreen by itself.
-// - YouTube locks landscape for its own fullscreen player. Firefox drops that
-//   lock only when fullscreen ends completely; returning to app mode does not.
-// Firefox takes the orientation from the first <video> inside the fullscreen
-// element when fullscreen starts, and reuses it on later play/pause. A size-less
-// <video> placed first for that moment makes it keep the user's orientation.
-// It stays in the page for about a second only: page scripts that look up
-// `document.querySelector('video')` must keep finding their own video.
+// Keeps the user's orientation when app mode starts during playback:
+// https://github.com/eegov/tap-to-fullscreen/blob/main/HOW-IT-WORKS.md#screen-rotation
 function insertNeutralVideo() {
   const v = document.createElement('video');
   v.style.setProperty('display', 'none', 'important');
@@ -128,25 +102,15 @@ function insertNeutralVideo() {
   setTimeout(() => v.remove(), 1500);
 }
 
-// unlock() only removes a lock: with auto-rotate on, the phone still rotates.
-// It also drops a lock the page itself set while app mode is on.
-// After the video's own fullscreen returns to app mode, Firefox re-reads the
-// page's real video, so a short rotation flash on play/pause can remain there.
+// Drops orientation locks while app mode is on (YouTube's player leaves one).
 function releaseOrientation() {
   if (!(ours && fsElement() === root)) return; // the page's own fullscreen may lock it
   try { screen.orientation.unlock(); } catch (e) { /* not supported */ }
 }
 screen.orientation.addEventListener('change', releaseOrientation);
 
-// Fullscreen events. Content scripts run at document_start, before any page
-// script, so these window capture listeners run before the page's listeners.
-// A change that only concerns app mode (none <-> app mode) is stopped here
-// after updating our own state, so the page never hears about it (page-guard.js
-// hides it from the getters). Video -> app mode looks like video -> none to the
-// page and goes through, so YouTube leaves its fullscreen layout.
-// Only the unprefixed events: Gecko does not send the legacy moz* events to a
-// target that has an unprefixed listener, so page listeners for
-// mozfullscreenchange on window no longer fire (see README).
+// Window capture listeners, added before any page script: changes that only
+// concern app mode never reach the page. https://github.com/eegov/tap-to-fullscreen/blob/main/HOW-IT-WORKS.md#why-youtube-broke
 let pageSaw = null; // what the page last saw for fullscreenchange
 
 window.addEventListener('fullscreenchange', (e) => {
@@ -189,11 +153,7 @@ window.addEventListener('fullscreenerror', (e) => {
 }, true);
 
 // ---------- pull tab ----------
-// Tap toggles app mode; dragging the tab moves it up or down. Only vertical:
-// a horizontal swipe that starts at the screen edge is Android's Back gesture
-// and never reaches the page. No long press either: on Android it opens
-// Firefox's context menu and the page stops receiving that touch. The side
-// (left/right edge) is a setting in the popup.
+// Tap toggles app mode, a vertical drag moves the tab: https://github.com/eegov/tap-to-fullscreen/blob/main/HOW-IT-WORKS.md#the-pull-tab
 let start = null;        // {x, y} of the current touch, null when none
 let moving = false;
 let justMoved = false;   // swallow the click that follows a drag
@@ -243,8 +203,7 @@ new MutationObserver(attachHost).observe(root, { childList: true });
 browser.storage.local.get(['tabTop', 'tabLeft', 'autoSites']).then((s) => {
   if (s.tabTop) tab.style.top = s.tabTop;
   tab.classList.toggle('left', !!s.tabLeft);
-  // Auto mode: a page cannot enter fullscreen without a gesture, so the first
-  // tap anywhere on the page turns app mode on.
+  // Auto fullscreen: the first tap on the page turns app mode on.
   if ((s.autoSites || []).includes(siteHost) && !fsElement()) {
     appMode = true;
     armReenter();
