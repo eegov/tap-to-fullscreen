@@ -1,6 +1,6 @@
 # Tap to Fullscreen
 
-🦊 Hide the Firefox for Android address bar with one tap, so a site looks like
+Hide the Firefox for Android address bar with one tap, so a site looks like
 an installed app.
 
 > [!CAUTION]
