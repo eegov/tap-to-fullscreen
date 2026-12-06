@@ -4,16 +4,42 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  body { font: 16px sans-serif; margin: 16px; color: #15141a; }
-  label { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; }
-  input { width: 22px; height: 22px; }
-  p { color: #5b5b66; font-size: 14px; }
+  :root {
+    color-scheme: light dark;
+    --fg: #15141a; --muted: #5b5b66; --line: #d7d7db; --accent: #592acb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg: #fbfbfe; --muted: #a8a8b3; --line: #3a3944; --accent: #a68aff; }
+  }
+  body { font: 16px sans-serif; margin: 16px; color: var(--fg); }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em;
+       color: var(--muted); margin: 22px 0 8px; font-weight: 600; }
+  h2:first-child { margin-top: 0; }
+  label { display: flex; gap: 12px; align-items: center; }
+  input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); flex: none; }
+  .note { color: var(--muted); font-size: 14px; margin: 6px 0 0 34px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; align-items: center; justify-content: space-between;
+       padding: 8px 0; border-bottom: 1px solid var(--line); word-break: break-all; }
+  li button { font: inherit; font-size: 14px; color: var(--accent); background: none;
+              border: 0; padding: 4px 0 4px 12px; flex: none; }
+  .empty { color: var(--muted); font-size: 14px; }
+  footer { color: var(--muted); font-size: 14px; margin-top: 22px; }
 </style>
 </head>
 <body>
-  <label><input type="checkbox" id="auto" disabled> <span id="text">Open this site in app mode</span></label>
-  <label><input type="checkbox" id="left"> <span>Tab on the left edge</span></label>
-  <p id="hint">With app mode on for a site, the address bar hides on your first tap on its pages. To bring the address bar back, swipe down from the top and press Back.</p>
+  <h2>This site</h2>
+  <label><input type="checkbox" id="auto" disabled> <span id="text">Not available on this page</span></label>
+  <p class="note" id="autoNote" hidden>The address bar hides on your first tap on this site's pages. Firefox allows fullscreen only after a tap, so go back to the page and tap it.</p>
+
+  <h2>Auto fullscreen sites</h2>
+  <ul id="sites"></ul>
+  <p class="empty" id="empty">None yet. Tick “Auto fullscreen” above while a site is open.</p>
+
+  <h2>Pull tab</h2>
+  <label><input type="checkbox" id="left"> <span>Show on the left edge</span></label>
+
+  <footer>To bring the address bar back, swipe down from the top of the screen and press Back.</footer>
   <script src="popup.js"></script>
 </body>
 </html>

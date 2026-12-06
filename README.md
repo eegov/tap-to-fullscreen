@@ -1,7 +1,8 @@
-# App Mode Fullscreen
+# Tap to Fullscreen
 
 A Firefox for Android extension that hides the address bar on a site, so the
-site looks like an installed web app. It is built and tested for m.youtube.com
+site looks like an installed web app. Below, "app mode" means this state: the
+page is fullscreen because of the extension, not because of a video player. It is built and tested for m.youtube.com
 and ordinary pages such as Wikipedia. A small tab sits on the screen edge: tap
 it to hide the address bar, swipe down from the top and press Back to bring it
 back.
@@ -21,10 +22,12 @@ app, and the existing pull-tab extension broke YouTube's watch page (see
 - The screen keeps your orientation. Firefox would otherwise rotate to
   landscape when app mode starts while a video plays.
 - Settings: open the extension from the Firefox menu (⋮ > Extensions >
-  App Mode Fullscreen).
-  - "Open <site> in app mode": the address bar hides on your first tap on
-    that site's pages.
-  - "Tab on the left edge".
+  Tap to Fullscreen).
+  - "Auto fullscreen on <site>": the address bar hides on your first tap on
+    that site's pages. Firefox allows fullscreen only after a tap, so it
+    cannot happen on page load by itself.
+  - A list of the sites with auto fullscreen, each with a Remove button.
+  - "Show on the left edge" for the pull tab.
 
 ## Install
 

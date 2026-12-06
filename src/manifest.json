@@ -1,10 +1,10 @@
 {
   "manifest_version": 2,
-  "name": "App Mode Fullscreen",
+  "name": "Tap to Fullscreen",
   "version": "1.0.0",
-  "description": "Hide the Firefox address bar on any site with a pull tab, like an installed web app. Keeps YouTube's player layout intact.",
+  "description": "Tap a small edge tab to hide the Firefox address bar, like an installed web app. Keeps YouTube's player layout intact.",
   "browser_specific_settings": {
-    "gecko": { "id": "app-mode-fullscreen@eegov", "strict_min_version": "142.0",
+    "gecko": { "id": "tap-to-fullscreen@eegov", "strict_min_version": "142.0",
                "data_collection_permissions": { "required": ["none"] } },
     "gecko_android": { "strict_min_version": "142.0" }
   },
@@ -23,7 +23,7 @@
     }
   ],
   "browser_action": {
-    "default_title": "App Mode Fullscreen",
+    "default_title": "Tap to Fullscreen",
     "default_popup": "popup.html",
     "default_icon": "icon.svg"
   },
