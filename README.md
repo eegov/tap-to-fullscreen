@@ -1,7 +1,8 @@
 # App Mode Fullscreen
 
-A Firefox for Android extension that hides the address bar on any site, so the
-site looks like an installed web app. A small tab sits on the screen edge: tap
+A Firefox for Android extension that hides the address bar on a site, so the
+site looks like an installed web app. It is built and tested for m.youtube.com
+and ordinary pages such as Wikipedia. A small tab sits on the screen edge: tap
 it to hide the address bar, swipe down from the top and press Back to bring it
 back.
 
@@ -97,8 +98,10 @@ The fix hides the extension's fullscreen from page scripts:
 
 - `src/page-guard.js` runs in the page's own JS world before any page script.
   While `<html>` is fullscreen because of the extension, it makes
-  `document.fullscreenElement` (and the `moz` and boolean variants) return
-  `null`.
+  `document.fullscreenElement` and `mozFullScreenElement` return `null` and
+  `document.fullscreen` and `mozFullScreen` return `false`. A page call to
+  `document.exitFullscreen()` cannot end app mode either: the page believes
+  nothing is fullscreen, and the call fails as it would then.
 - `src/content.js` stops the `fullscreenchange` events that only concern the
   extension, in a window capture listener that runs before the page's own
   listeners.
@@ -129,7 +132,16 @@ lock; with auto-rotate on, the phone still rotates.
 - Leaving the video's fullscreen with the Back gesture ends all fullscreen,
   including app mode. A page can only enter fullscreen from a tap, so the
   extension restores app mode on your next tap on the page.
-- The tap that brings app mode back also reaches the page, like any tap.
+- The tap that brings app mode back also reaches the page, like any tap. Taps
+  inside embedded frames (iframes) do not bring it back.
+- Page CSS still sees the fullscreen: `:fullscreen` matches `<html>` in app
+  mode. m.youtube.com does not depend on it.
+- Page listeners for the legacy `mozfullscreenchange` and
+  `mozfullscreenerror` events on `window` stop firing on every site: Firefox
+  skips the prefixed events for a target that has an unprefixed listener, and
+  the extension has one there. Current sites use the unprefixed events.
+- While app mode is on, the extension releases orientation locks, including a
+  lock the page set itself.
 - After the video's own fullscreen returns to app mode, Firefox reads the
   page's real video again. A pause or play can then rotate the screen for
   about half a second before the extension releases it.

@@ -10,7 +10,8 @@
 // Fix: while app mode is on, page scripts see "no fullscreen" in the getters
 // (here) and get no `fullscreenchange` for entering or leaving it (content.js).
 // Fullscreen that the page requests itself (the player's own button, or a page
-// that fullscreens <html> on its own) stays fully visible.
+// that fullscreens <html> on its own) stays visible to it. CSS cannot be
+// hidden: `:fullscreen` still matches <html> in app mode.
 (() => {
   'use strict';
 
@@ -40,6 +41,20 @@
   hide(Document.prototype, 'mozFullScreenElement', elementOnly);
   hide(Document.prototype, 'fullscreen', flag);
   hide(Document.prototype, 'mozFullScreen', flag);
+
+  // A page that sees "no fullscreen" has nothing to exit. Its exitFullscreen()
+  // must not end app mode: answer as the browser does when nothing is fullscreen.
+  // With the video's fullscreen on top, the call goes through and returns to
+  // app mode, as the player's own exit button expects.
+  const guardExit = (name, refuse) => {
+    const orig = Document.prototype[name];
+    if (typeof orig !== 'function') return;
+    Document.prototype[name] = {
+      [name]() { return isOurs(nativeFsElement.call(this)) ? refuse() : orig.apply(this, arguments); },
+    }[name];
+  };
+  guardExit('exitFullscreen', () => Promise.reject(new TypeError('Document not active or not in fullscreen')));
+  guardExit('mozCancelFullScreen', () => undefined);
 
   // The fullscreenchange / fullscreenerror events for app mode are stopped by
   // content.js, in the same listener that tracks app mode, so the two can never

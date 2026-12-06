@@ -42,21 +42,28 @@ function attachHost() {
 // ---------- state ----------
 // appMode: the user wants the address bar hidden on this page. It survives the
 // player's own fullscreen: when the video leaves fullscreen, app mode comes back.
+// pending: our request for <html> fullscreen is in flight.
+// ours: <html> is fullscreen because of that request (not because the page
+// asked for it). Stays true while the video's fullscreen sits on top of it.
 let appMode = false;
+let pending = false;
+let ours = false;
 let prevFs = null;
 let reenterArmed = false;
 
-// <html> is fullscreen because of us (and not because the page asked for it).
-const isOurs = (el) => el === root && host.hasAttribute('active');
+// page-guard.js reads `active`; it only matters while <html> is fullscreen.
+const refreshActive = () => host.toggleAttribute('active', ours || pending);
 
 function enterAppMode() {
   appMode = true;
-  if (fsElement()) return;
-  host.setAttribute('active', '');
+  if (fsElement() || pending) return;
+  pending = true;
+  refreshActive();
   insertNeutralVideo();
   root.requestFullscreen({ navigationUI: 'hide' }).catch(() => {
-    // Fullscreen needs a user gesture; wait for the next tap if there was none.
-    host.removeAttribute('active');
+    // Refused (no user gesture left). The fullscreenerror listener below needs
+    // `pending` to recognise the error as ours, so clear it a little later.
+    setTimeout(() => { if (pending) { pending = false; refreshActive(); } }, 500);
     armReenter();
   });
 }
@@ -71,18 +78,21 @@ function exitAppMode() {
 // fullscreen on its own (Back gesture while the video was fullscreen), or on a
 // page load with auto mode, app mode comes back on the user's next tap.
 // Only `click` is used: Firefox for Android refuses fullscreen from `touchend`.
-function onNextTap() {
-  disarmReenter();
+// Bubble phase, so a page control that requests its own fullscreen (the
+// player's button) gets the tap's user activation first. It stays armed until
+// app mode is back: a refused request waits for the next tap.
+function onNextTap(e) {
+  if (!e.isTrusted || e.composedPath().includes(host)) return; // our tab handles itself
   if (appMode && !fsElement()) enterAppMode();
 }
 function armReenter() {
   if (reenterArmed) return;
   reenterArmed = true;
-  window.addEventListener('click', onNextTap, true);
+  window.addEventListener('click', onNextTap);
 }
 function disarmReenter() {
   reenterArmed = false;
-  window.removeEventListener('click', onNextTap, true);
+  window.removeEventListener('click', onNextTap);
 }
 
 // App mode must not keep the screen rotated. Two things lock the orientation:
@@ -107,34 +117,40 @@ function insertNeutralVideo() {
 }
 
 // unlock() only removes a lock: with auto-rotate on, the phone still rotates.
+// It also drops a lock the page itself set while app mode is on.
 // After the video's own fullscreen returns to app mode, Firefox re-reads the
 // page's real video, so a short rotation flash on play/pause can remain there.
 function releaseOrientation() {
-  if (!isOurs(fsElement())) return; // the page's own fullscreen may lock it
+  if (!(ours && fsElement() === root)) return; // the page's own fullscreen may lock it
   try { screen.orientation.unlock(); } catch (e) { /* not supported */ }
 }
 screen.orientation.addEventListener('change', releaseOrientation);
 
 // Fullscreen events. Content scripts run at document_start, before any page
 // script, so these window capture listeners run before the page's listeners.
-// Each change that only concerns app mode (none <-> app mode) is stopped here
+// A change that only concerns app mode (none <-> app mode) is stopped here
 // after updating our own state, so the page never hears about it (page-guard.js
 // hides it from the getters). Video -> app mode looks like video -> none to the
 // page and goes through, so YouTube leaves its fullscreen layout.
-const pageView = (el) => (isOurs(el) ? null : el);
-let pageSaw = null;      // what the page last saw for fullscreenchange
-let pageSawMoz = null;   // same for the prefixed event
+// Only the unprefixed events: Gecko does not send the legacy moz* events to a
+// target that has an unprefixed listener, so page listeners for
+// mozfullscreenchange on window no longer fire (see README).
+let pageSaw = null; // what the page last saw for fullscreenchange
 
 window.addEventListener('fullscreenchange', (e) => {
+  if (!e.isTrusted) return;
   const now = fsElement();
-  if (!now) host.removeAttribute('active');
-  const seen = pageView(now);
+  const wasOurs = ours;
+  if (now === root && pending) ours = true;
+  if (now === root) pending = false;
+  if (!now) ours = false;
+  refreshActive();
 
-  if (isOurs(now)) {
+  if (ours && now === root) {
     if (prevFs && prevFs !== root) releaseOrientation(); // back from the video
     appMode = true;
     disarmReenter();
-  } else if (!now && prevFs === root) {
+  } else if (!now && wasOurs && prevFs === root) {
     // The user left app mode (Back gesture or our tab).
     appMode = false;
     disarmReenter();
@@ -146,20 +162,19 @@ window.addEventListener('fullscreenchange', (e) => {
   // The tab shows only while the address bar is visible.
   tab.classList.toggle('hidden', !!now);
 
-  if (seen === pageSaw) e.stopImmediatePropagation(); else pageSaw = seen;
+  // Changes that do not involve app mode always reach the page.
+  const seen = ours && now === root ? null : now;
+  if ((wasOurs || ours) && seen === pageSaw) e.stopImmediatePropagation();
+  else pageSaw = seen;
 }, true);
 
-window.addEventListener('mozfullscreenchange', (e) => {
-  const seen = pageView(fsElement());
-  if (seen === pageSawMoz) e.stopImmediatePropagation(); else pageSawMoz = seen;
+// A refused app-mode request is not the page's business either.
+window.addEventListener('fullscreenerror', (e) => {
+  if (!e.isTrusted || e.target !== root || !pending) return;
+  pending = false;
+  refreshActive();
+  e.stopImmediatePropagation();
 }, true);
-
-// A refused app-mode request (no user gesture) is not the page's business either.
-for (const type of ['fullscreenerror', 'mozfullscreenerror']) {
-  window.addEventListener(type, (e) => {
-    if (e.target === root && host.hasAttribute('active')) e.stopImmediatePropagation();
-  }, true);
-}
 
 // ---------- pull tab ----------
 // Tap toggles app mode; dragging the tab moves it up or down. Only vertical:
@@ -225,6 +240,12 @@ browser.storage.local.get(['tabTop', 'tabLeft', 'autoSites']).then((s) => {
 });
 browser.storage.onChanged.addListener((changes) => {
   if (changes.tabLeft) tab.classList.toggle('left', !!changes.tabLeft.newValue);
+  if (changes.autoSites) {
+    const was = (changes.autoSites.oldValue || []).includes(siteHost);
+    const on = (changes.autoSites.newValue || []).includes(siteHost);
+    if (on && !was && !fsElement()) { appMode = true; armReenter(); }
+    if (!on && was && !fsElement()) { appMode = false; disarmReenter(); }
+  }
 });
 
 // The popup asks which site this tab shows (so it needs no "tabs" permission).
