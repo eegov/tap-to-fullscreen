@@ -1,6 +1,14 @@
 'use strict';
 // Toggle "app mode on this site". The site name comes from the content script,
 // so the extension needs no "tabs" permission.
+// The tab's side applies to every site.
+(async () => {
+  const left = document.getElementById('left');
+  const { tabLeft = false } = await browser.storage.local.get('tabLeft');
+  left.checked = tabLeft;
+  left.addEventListener('change', () => browser.storage.local.set({ tabLeft: left.checked }));
+})();
+
 (async () => {
   const box = document.getElementById('auto');
   const text = document.getElementById('text');

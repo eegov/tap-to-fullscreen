@@ -70,6 +70,7 @@ function exitAppMode() {
 // Fullscreen can only be requested from a user gesture. After the browser drops
 // fullscreen on its own (Back gesture while the video was fullscreen), or on a
 // page load with auto mode, app mode comes back on the user's next tap.
+// Only `click` is used: Firefox for Android refuses fullscreen from `touchend`.
 function onNextTap() {
   disarmReenter();
   if (appMode && !fsElement()) enterAppMode();
@@ -77,12 +78,10 @@ function onNextTap() {
 function armReenter() {
   if (reenterArmed) return;
   reenterArmed = true;
-  window.addEventListener('touchend', onNextTap, true);
   window.addEventListener('click', onNextTap, true);
 }
 function disarmReenter() {
   reenterArmed = false;
-  window.removeEventListener('touchend', onNextTap, true);
   window.removeEventListener('click', onNextTap, true);
 }
 
@@ -163,40 +162,39 @@ for (const type of ['fullscreenerror', 'mozfullscreenerror']) {
 }
 
 // ---------- pull tab ----------
-// Tap toggles app mode; long press (450 ms), then drag, moves the tab.
-let pressTimer = 0;
+// Tap toggles app mode; dragging the tab moves it up or down. Only vertical:
+// a horizontal swipe that starts at the screen edge is Android's Back gesture
+// and never reaches the page. No long press either: on Android it opens
+// Firefox's context menu and the page stops receiving that touch. The side
+// (left/right edge) is a setting in the popup.
+let start = null;        // {x, y} of the current touch, null when none
 let moving = false;
-let justMoved = false; // swallow the click that follows a drag
+let justMoved = false;   // swallow the click that follows a drag
 tab.addEventListener('pointerdown', (e) => {
-  const id = e.pointerId;
+  start = { x: e.clientX, y: e.clientY };
   moving = false;
-  clearTimeout(pressTimer);
-  pressTimer = setTimeout(() => {
-    moving = true;
-    tab.classList.add('moving');
-    tab.setPointerCapture(id);
-  }, 450);
+  justMoved = false;
+  tab.setPointerCapture(e.pointerId);
 });
 tab.addEventListener('pointermove', (e) => {
-  if (!moving) return;
+  if (!start) return;
+  if (!moving && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 8) return;
+  moving = true;
+  tab.classList.add('moving');
   e.preventDefault();
   const pct = Math.min(95, Math.max(5, (e.clientY / innerHeight) * 100));
   tab.style.top = pct + '%';
-  tab.classList.toggle('left', e.clientX < innerWidth / 2);
 });
 tab.addEventListener('pointerup', () => {
-  clearTimeout(pressTimer);
+  start = null;
   if (!moving) return;
   moving = false;
   justMoved = true;
   tab.classList.remove('moving');
-  browser.storage.local.set({
-    tabTop: tab.style.top,
-    tabLeft: tab.classList.contains('left'),
-  });
+  browser.storage.local.set({ tabTop: tab.style.top });
 });
 tab.addEventListener('pointercancel', () => {
-  clearTimeout(pressTimer);
+  start = null;
   moving = false;
   tab.classList.remove('moving');
 });
@@ -224,6 +222,9 @@ browser.storage.local.get(['tabTop', 'tabLeft', 'autoSites']).then((s) => {
     appMode = true;
     armReenter();
   }
+});
+browser.storage.onChanged.addListener((changes) => {
+  if (changes.tabLeft) tab.classList.toggle('left', !!changes.tabLeft.newValue);
 });
 
 // The popup asks which site this tab shows (so it needs no "tabs" permission).

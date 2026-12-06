@@ -11,15 +11,19 @@ app, and the existing pull-tab extension broke YouTube's watch page (see
 
 ## Features
 
-- Tap the edge tab to hide the address bar. Long-press the tab, then drag, to
-  move it up or down or to the other edge. The position is remembered.
+- Tap the edge tab to hide the address bar. Drag the tab up or down to move
+  it; the position is remembered.
 - Sites keep their normal layout. Pages are not told about the extension's
   fullscreen, so video players stay in place.
 - The video player's own fullscreen button still works. When you leave the
   video's fullscreen with the player's button, the address bar stays hidden.
-- Optional per-site auto mode: open the extension from the Firefox menu
-  (⋮ > Extensions > App Mode Fullscreen) and tick "Open this site in app mode".
-  The address bar then hides on your first tap on that site.
+- The screen keeps your orientation. Firefox would otherwise rotate to
+  landscape when app mode starts while a video plays.
+- Settings: open the extension from the Firefox menu (⋮ > Extensions >
+  App Mode Fullscreen).
+  - "Open <site> in app mode": the address bar hides on your first tap on
+    that site's pages.
+  - "Tab on the left edge".
 
 ## Install
 
@@ -70,8 +74,8 @@ addons.mozilla.org (AMO).
 
 ## Permissions
 
-- Access to all sites. The script that hides the extension's fullscreen from
-  page scripts has to run before the page's own scripts (`document_start`).
+- Access to all sites. The scripts that hide the extension's fullscreen from
+  page scripts have to run before the page's own scripts (`document_start`).
   Only content scripts declared in the manifest start that early, and they need
   host access. Granting access per site on demand would inject the script after
   the page had already looked at the fullscreen state.
@@ -89,12 +93,33 @@ fullscreen and switched to the fullscreen player layout: `body` got
 screen height, and the in-page player slot collapsed from 216 px to 0. That
 left a blank area under the header and moved the video.
 
-`src/page-guard.js` runs in the page's own JS world before any page script.
-While `<html>` is fullscreen because of the extension it makes
-`document.fullscreenElement` (and the `moz`/boolean variants) return `null`,
-and stops the `fullscreenchange` events that only concern the extension. A
-fullscreen requested by the page itself (the player's button) is passed through
-untouched.
+The fix hides the extension's fullscreen from page scripts:
+
+- `src/page-guard.js` runs in the page's own JS world before any page script.
+  While `<html>` is fullscreen because of the extension, it makes
+  `document.fullscreenElement` (and the `moz` and boolean variants) return
+  `null`.
+- `src/content.js` stops the `fullscreenchange` events that only concern the
+  extension, in a window capture listener that runs before the page's own
+  listeners.
+- A fullscreen requested by the page itself (the player's button) is passed
+  through untouched.
+
+### Screen rotation
+
+Firefox for Android treats any fullscreen element as "video fullscreen" while
+a video plays. It then locks the screen to the orientation of the first
+`<video>` inside the fullscreen element, and re-applies the lock on every play
+and pause (`MediaControlDelegateChild` in GeckoView,
+`MediaSessionFullscreenFeature` in android-components). With `<html>`
+fullscreen that is the page's video, so starting app mode during playback
+rotated the phone, and m.youtube.com then opened its player fullscreen by
+itself.
+
+When app mode starts, the extension puts a size-less, hidden `<video>` first in
+the document for about a second, so Firefox finds no orientation to lock. It
+also releases orientation locks while app mode is on. A release only removes a
+lock; with auto-rotate on, the phone still rotates.
 
 ## Known limitations
 
@@ -104,8 +129,14 @@ untouched.
 - Leaving the video's fullscreen with the Back gesture ends all fullscreen,
   including app mode. A page can only enter fullscreen from a tap, so the
   extension restores app mode on your next tap on the page.
+- The tap that brings app mode back also reaches the page, like any tap.
+- After the video's own fullscreen returns to app mode, Firefox reads the
+  page's real video again. A pause or play can then rotate the screen for
+  about half a second before the extension releases it.
+- The tab moves only up and down. A sideways swipe that starts at the screen
+  edge is Android's Back gesture and never reaches the page.
 - Firefox shows its "Drag from top & press back to exit" notice every time
-  fullscreen starts. Extensions cannot turn it off.
+  fullscreen starts. Extensions have no API to turn it off.
 
 ## License
 
